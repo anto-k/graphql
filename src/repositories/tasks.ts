@@ -93,3 +93,8 @@ export function updateDemoTask(db: DatabaseSync, id: string, title?: string, ass
   db.prepare('UPDATE tasks SET title = ?, assigneeId = ?, projectId = ? WHERE id = ?').run(title_new, assigneeId_new, projectId_new, id);
   return findTaskById(db, id);
 }
+
+export function deleteDemoTask(db: DatabaseSync, id: string) {
+  const resultß = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  return resultß.changes > 0;
+}

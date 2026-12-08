@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
 import type { GraphQLContext } from './context.js';
-import { createDemoTask, findTaskById, findTasks, updateDemoTask } from './repositories/tasks.js';
+import { createDemoTask, deleteDemoTask, findTaskById, findTasks, updateDemoTask } from './repositories/tasks.js';
 import { findProjectById, createProject } from './repositories/projects.js';
 import { createUser, findUserById } from './repositories/users.js';
 
@@ -84,7 +84,10 @@ export const resolvers = {
         });
       }
       return updateDemoTask(context.db, args.id, title, assigneeId, projectId);
-    }
+    },
+    deleteDemoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
+      return deleteDemoTask(context.db, args.id);
+    } 
   },
   Task: {
     project: (parent: { projectId: string | null }, _args: unknown, context: GraphQLContext) => {

@@ -37,6 +37,7 @@ type Mutation{
     createProject(input: CreateProjectInput!): Project!
     createUser(input: CreateUserInput!): User!
     updateDemoTask(id: ID!, input: UpdateDemoTaskInput!): Task
+    deleteDemoTask(id: ID!): Boolean!
 }
 
 type Project{
