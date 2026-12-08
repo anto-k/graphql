@@ -1,6 +1,6 @@
 # GraphQL Task API learning project
 
-Current lesson: SQLite-backed tasks with nested projects and assignees. Queries: `hello`, `demoTask(id: ID!)` and `demoTasks`. Mutations: `createUser`, `createProject` and `createDemoTask`. The full Task Management API and exercises are not implemented yet.
+Current lesson: SQLite-backed tasks with nested projects and assignees. Queries: `hello`, `demoTask(id: ID!)` and `demoTasks`. Mutations: `createUser`, `createProject`, `createDemoTask`, `updateDemoTask` and `deleteDemoTask`. The full Task Management API and exercises are not implemented yet.
 
 ## Run with Docker
 
@@ -82,7 +82,48 @@ mutation {
 }
 ```
 
-Project names and task titles are trimmed; blank values are rejected with `BAD_USER_INPUT`. Project and assignee IDs are optional (omitted or null means unlinked); unknown IDs are rejected. Use `demoTask(id: "RETURNED_TASK_ID")` to read the saved task with the same fields. Updating or deleting records is not implemented yet.
+Project names and task titles are trimmed; blank values are rejected with `BAD_USER_INPUT`. Project and assignee IDs are optional (omitted or null means unlinked); unknown IDs are rejected. Use `demoTask(id: "RETURNED_TASK_ID")` to read the saved task with the same fields. Tasks can also be updated or deleted as shown below. Updating or deleting users and projects is not implemented yet.
+
+## Update a task
+
+Replace the task ID with an existing task's ID. This example renames the task and clears its assignee while keeping its project unchanged.
+
+```graphql
+mutation {
+  updateDemoTask(
+    id: "PASTE_TASK_ID_HERE"
+    input: {
+      title: "Updated task title"
+      assigneeId: null
+    }
+  ) {
+    id
+    title
+    project { id name }
+    assignee { id name }
+  }
+}
+```
+
+All update input fields are optional:
+
+- Omit a field to keep its current value. An empty input `{}` returns the task unchanged.
+- Supply a project or assignee ID to change that relationship, or `null` to remove it.
+- Supply a title to replace it. Titles are trimmed; null, empty or whitespace-only titles are rejected with `BAD_USER_INPUT`.
+
+Unknown project and assignee IDs are rejected with `BAD_USER_INPUT`. Validation failures leave the task unchanged. A missing task returns `null` before the resolver validates the input values.
+
+## Delete a task
+
+Deletion permanently removes a task. Use a throwaway task when practising; its project and user records will remain.
+
+```graphql
+mutation {
+  deleteDemoTask(id: "PASTE_TASK_ID_HERE")
+}
+```
+
+Returns `true` if the task was deleted, or `false` if it did not exist. Repeating the deletion returns `false`. After deletion, `demoTask` returns `null` for that ID and `demoTasks` no longer includes it.
 
 ## Useful commands
 
