@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    init: true
+    environment:
+      NODE_ENV: development
+      PORT: "4000"
+      DATABASE_PATH: /app/data/tasks.sqlite
+    ports:
+      - "${PORT:-4000}:4000"
+    volumes:
+      - ./src:/app/src
+      - sqlite_data:/app/data
+
+volumes:
+  sqlite_data:

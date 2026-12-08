@@ -1,0 +1,50 @@
+type Query{
+    hello: String!
+    demoTask(id: ID!): Task
+    demoTasks: [Task!]!
+}
+
+
+type Task{
+    id: ID!
+    title: String
+    project: Project
+    assignee: User
+}
+
+input CreateDemoTaskInput{
+    title:String!
+    assigneeId: ID
+    projectId: ID
+}
+
+input UpdateDemoTaskInput{
+    title:String
+    assigneeId: ID
+    projectId: ID
+}
+
+input CreateProjectInput{
+    name: String!
+}
+
+input CreateUserInput{
+    name: String!
+}
+
+type Mutation{
+    createDemoTask(input: CreateDemoTaskInput!): Task!
+    createProject(input: CreateProjectInput!): Project!
+    createUser(input: CreateUserInput!): User!
+    updateDemoTask(id: ID!, input: UpdateDemoTaskInput!): Task
+}
+
+type Project{
+    id: ID!
+    name: String!
+}
+
+type User{
+    id: ID!
+    name: String!
+}

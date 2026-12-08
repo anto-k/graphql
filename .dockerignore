@@ -1,0 +1,10 @@
+node_modules
+.git
+.pi
+.scratch
+.env
+.env.*
+!.env.example
+data
+*.sqlite*
+npm-debug.log*

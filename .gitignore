@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.pi/
+.scratch/
+data/
+*.sqlite*
+npm-debug.log*
+.DS_Store

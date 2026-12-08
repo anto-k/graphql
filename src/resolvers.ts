@@ -1,0 +1,103 @@
+import { GraphQLError } from 'graphql';
+import type { GraphQLContext } from './context.js';
+import { createDemoTask, findTaskById, findTasks, updateDemoTask } from './repositories/tasks.js';
+import { findProjectById, createProject } from './repositories/projects.js';
+import { createUser, findUserById } from './repositories/users.js';
+
+export const resolvers = {
+  Query: {
+    hello: () => 'Hello, GraphQL!',
+    demoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
+      return findTaskById(context.db, args.id);
+    },
+    demoTasks: (_parent: unknown, _args: unknown, context: GraphQLContext) => {
+      return findTasks(context.db);
+    }
+  },
+  Mutation: {
+    createDemoTask: (_parent: unknown, args: { input: { title: string, assigneeId?: string | null, projectId?: string | null } }, context: GraphQLContext) => {
+      const title = args.input.title.trim();
+      const assigneeId = args.input.assigneeId ?? null;
+      const projectId = args.input.projectId ?? null;
+      if (assigneeId !== null && !findUserById(context.db, assigneeId)) {
+        throw new GraphQLError('Assignee not found', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      if (title.length < 1) {
+        throw new GraphQLError('Title must not be empty', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      if (projectId !== null && !findProjectById(context.db, projectId)) {
+        throw new GraphQLError('Project not found', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+
+      return createDemoTask(context.db, crypto.randomUUID(), title, assigneeId, projectId);
+    },
+    createProject: (_parent: unknown, args: { input: { name: string } }, context: GraphQLContext) => {
+      const name = args.input.name.trim();
+      if (name.length < 1) {
+        throw new GraphQLError('Project name must not be empty', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return createProject(context.db, crypto.randomUUID(), name);
+
+    },
+    createUser: (_parent: unknown, args: { input: { name: string } }, context: GraphQLContext) => {
+      const name = args.input.name.trim();
+      if (name.length < 1) {
+        throw new GraphQLError('User name must not be empty', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return createUser(context.db, crypto.randomUUID(), name);
+    },
+    updateDemoTask: (_parent: unknown, args: { id: string, input: { title?: string | null, assigneeId?: string | null, projectId?: string | null } }, context: GraphQLContext) => {
+      const task = findTaskById(context.db, args.id);
+      if (!task) {
+       return null
+      }
+      if (
+        args.input.title === null ||
+        (args.input.title !== undefined && args.input.title.trim().length === 0)
+      ) {
+        throw new GraphQLError('Title must not be empty', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+     const title = args.input.title?.trim();
+      const assigneeId = args.input.assigneeId;
+      const projectId = args.input.projectId;
+      if (assigneeId !== undefined &&
+        assigneeId !== null && !findUserById(context.db, assigneeId)) {
+        throw new GraphQLError('Assignee not found', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+        }
+      if (projectId !== undefined && projectId !== null && !findProjectById(context.db, projectId)) {
+        throw new GraphQLError('Project not found', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return updateDemoTask(context.db, args.id, title, assigneeId, projectId);
+    }
+  },
+  Task: {
+    project: (parent: { projectId: string | null }, _args: unknown, context: GraphQLContext) => {
+      if (parent.projectId === null) {
+        return null;
+      }
+      return findProjectById(context.db, parent.projectId) ?? null;
+    },
+    assignee: (parent: { assigneeId: string | null }, _args: unknown, context: GraphQLContext) => {
+      if (parent.assigneeId === null) {
+        return null;
+      }
+      return findUserById(context.db, parent.assigneeId) ?? null;
+    }
+  }
+};

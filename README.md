@@ -1,0 +1,120 @@
+# GraphQL Task API learning project
+
+Current lesson: SQLite-backed tasks with nested projects and assignees. Queries: `hello`, `demoTask(id: ID!)` and `demoTasks`. Mutations: `createUser`, `createProject` and `createDemoTask`. The full Task Management API and exercises are not implemented yet.
+
+## Run with Docker
+
+No host Node.js, npm, or SQLite installation is needed.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:4000/graphql for Apollo Sandbox. To run in the background instead, use `docker compose up -d --build`.
+
+```graphql
+query {
+  found: demoTask(id: "1") {
+    id
+    title
+  }
+  missing: demoTask(id: "99") {
+    id
+  }
+}
+```
+
+## List tasks
+
+```graphql
+query {
+  demoTasks {
+    id
+    title
+    project { id name }
+    assignee { id name }
+  }
+}
+```
+
+Returns all tasks ordered by ID (text order), or `[]` when there are none. No filtering or pagination yet.
+
+## Create a user
+
+```graphql
+mutation {
+  createUser(input: { name: "Sam Lee" }) {
+    id
+    name
+  }
+}
+```
+
+Names are trimmed; blank names are rejected with `BAD_USER_INPUT`. Use the returned ID as `assigneeId` when creating a task. Creating a user does not create a login or authenticate them.
+
+## Create a project and a linked task
+
+Run these mutations separately in Apollo Sandbox. Each successful mutation saves a new record.
+
+```graphql
+mutation {
+  createProject(input: { name: "My project" }) {
+    id
+    name
+  }
+}
+```
+
+Copy the returned project ID into the next mutation. The seeded user `u1` is Alex Morgan.
+
+```graphql
+mutation {
+  createDemoTask(input: {
+    title: "Practice GraphQL"
+    projectId: "PASTE_PROJECT_ID_HERE"
+    assigneeId: "u1"
+  }) {
+    id
+    title
+    project { id name }
+    assignee { id name }
+  }
+}
+```
+
+Project names and task titles are trimmed; blank values are rejected with `BAD_USER_INPUT`. Project and assignee IDs are optional (omitted or null means unlinked); unknown IDs are rejected. Use `demoTask(id: "RETURNED_TASK_ID")` to read the saved task with the same fields. Updating or deleting records is not implemented yet.
+
+## Useful commands
+
+Run these from the project directory in a second terminal if the first is running Compose.
+
+```bash
+# Type-check and test in temporary containers.
+docker compose run --rm --no-deps api npm run check
+docker compose run --rm --no-deps api npm test
+
+# Follow the server logs.
+docker compose logs -f api
+
+# Restart the server.
+docker compose restart api
+
+# Stop and remove containers, keeping the database volume.
+docker compose down
+```
+
+Source files under `src/` are bind-mounted into the container. The development watch command reloads changes; rebuild the image after dependency changes.
+
+## Where the data lives
+
+Compose sets `DATABASE_PATH=/app/data/tasks.sqlite` and mounts the Docker named volume `sqlite_data` at `/app/data`. The database survives server restarts and normal `docker compose down`. Do not use `docker compose down -v` unless you intend to delete the persisted database.
+
+Tests create independent in-memory databases by default. The file-creation test uses its own temporary directory and removes it afterward. Demo initialization creates the table if missing and inserts task `1` only if that ID is absent; it does not overwrite existing rows. Numbered migrations come in a later lesson.
+
+## Request flow
+
+`server.ts` creates the database and provides it through GraphQL context. The `demoTask` resolver calls `findTaskById` in the task repository, where a parameterized SQL statement fetches the row. GraphQL selects the requested fields and serializes the response. Apollo closes the database when the server stops.
+
+## Known dependency warning
+
+The initial dependency audit reported high-severity advisory GHSA-c4qx-w738-7hr3 in Apollo's transitive `@graphql-tools/utils` dependency. A compatible `npm audit fix` did not resolve it. This remains unresolved; no forced major-version override has been applied.
