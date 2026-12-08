@@ -10,8 +10,8 @@ export const resolvers = {
     demoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
       return findTaskById(context.db, args.id);
     },
-    demoTasks: (_parent: unknown, _args: unknown, context: GraphQLContext) => {
-      return findTasks(context.db);
+    demoTasks: (_parent: unknown, _args: { projectId?: string | null, assigneeId?: string | null }, context: GraphQLContext) => {
+      return findTasks(context.db, _args.projectId, _args.assigneeId);
     }
   },
   Mutation: {

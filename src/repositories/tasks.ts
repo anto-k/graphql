@@ -67,8 +67,26 @@ export function findTaskById(db: DatabaseSync, id: string) {
   return task;
 }
 
-export function findTasks(db: DatabaseSync) {
-  return db.prepare('SELECT * FROM tasks ORDER BY id').all();
+export function findTasks(db: DatabaseSync, projectId?: string | null, assigneeId?: string | null) {
+  const conditions: string[] = [];
+  const values: string[] = [];
+  if (projectId !== undefined && projectId !== null) {
+    conditions.push('projectId = ?');
+    values.push(projectId);
+  }
+
+  if (assigneeId !== undefined && assigneeId !== null) {
+    conditions.push('assigneeId = ?');
+    values.push(assigneeId);
+  }
+
+  let sql = 'SELECT * FROM tasks';
+  if (conditions.length > 0) {
+    sql += ` WHERE ${conditions.join(' AND ')}`;
+  }
+  sql += ' ORDER BY id';
+
+  return db.prepare(sql).all(...values);
 }
 
 export function createDemoTask(db: DatabaseSync, id: string, title: string, assigneeId: string | null = null, projectId: string | null = null) {
