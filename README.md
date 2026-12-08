@@ -37,7 +37,22 @@ query {
 }
 ```
 
-Returns all tasks ordered by ID (text order), or `[]` when there are none. No filtering or pagination yet.
+Returns tasks ordered by ID (text order), or `[]` when there are no matches. Without filters, returns all tasks.
+
+Supply either optional ID argument, or both:
+
+```graphql
+query {
+  demoTasks(projectId: "p1", assigneeId: "u1") {
+    id
+    title
+    project { id name }
+    assignee { id name }
+  }
+}
+```
+
+Both arguments must match when supplied together. Omitted or null arguments do not filter; unknown or empty IDs return no matches. Null does not mean “find unassigned tasks.” Pagination is not implemented yet.
 
 ## Create a user
 
@@ -124,6 +139,20 @@ mutation {
 ```
 
 Returns `true` if the task was deleted, or `false` if it did not exist. Repeating the deletion returns `false`. After deletion, `demoTask` returns `null` for that ID and `demoTasks` no longer includes it.
+
+## Learning progress
+
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, and filtering by project and assignee. Automated tests cover these operations using isolated databases.
+
+Suggested next lessons:
+
+- Use variables and named operations to reuse Apollo requests.
+- Add pagination to limit task-list responses.
+- Add a task-status enum and query projects with their tasks.
+- Study repeated nested lookups (the N+1 problem) and batching.
+- Add authentication, authorization and query limits before exposing real data.
+
+This is a learning API, not a production-ready service. It has no authentication or authorization; anyone who can access the endpoint can modify its data.
 
 ## Useful commands
 
