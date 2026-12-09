@@ -10,8 +10,15 @@ export const resolvers = {
     demoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
       return findTaskById(context.db, args.id);
     },
-    demoTasks: (_parent: unknown, _args: { projectId?: string | null, assigneeId?: string | null }, context: GraphQLContext) => {
-      return findTasks(context.db, _args.projectId, _args.assigneeId);
+    demoTasks: (_parent: unknown, args: { projectId?: string | null, assigneeId?: string | null, limit?: number | null, offset?: number | null }, context: GraphQLContext) => {
+      const limit = args.limit ?? null;
+      const offset = args.offset ?? null;
+      if ((limit !== null && limit < 1) || (offset !== null && offset < 0)) {
+        throw new GraphQLError('Invalid limit or offset', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return findTasks(context.db, args.projectId, args.assigneeId, limit, offset);
     }
   },
   Mutation: {

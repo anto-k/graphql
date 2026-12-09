@@ -1,7 +1,7 @@
 type Query{
     hello: String!
     demoTask(id: ID!): Task
-    demoTasks(projectId: ID, assigneeId: ID): [Task!]!
+    demoTasks(projectId: ID, assigneeId: ID, limit: Int, offset: Int): [Task!]!
 }
 
 

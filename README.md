@@ -52,7 +52,20 @@ query {
 }
 ```
 
-Both arguments must match when supplied together. Omitted or null arguments do not filter; unknown or empty IDs return no matches. Null does not mean “find unassigned tasks.” Pagination is not implemented yet.
+Both arguments must match when supplied together. Omitted or null arguments do not filter; unknown or empty IDs return no matches. Null does not mean “find unassigned tasks.” Optional `limit` and `offset` arguments page through the matching tasks after sorting.
+
+```graphql
+query TaskPage($limit: Int, $offset: Int) {
+  demoTasks(limit: $limit, offset: $offset) {
+    id
+    title
+  }
+}
+```
+
+In Apollo's Variables panel, use `{"limit": 2, "offset": 0}` for the first page and `{"limit": 2, "offset": 2}` for the next. You can combine pagination with either relationship filter.
+
+Omitted or null limit means unlimited; omitted or null offset means zero. Offset alone skips matching tasks and returns the rest. Limit must be at least 1 and offset at least 0; invalid ranges return `BAD_USER_INPUT`. Pages beyond the end return `[]`. Adding or deleting tasks between requests can shift page contents.
 
 ## Create a user
 
@@ -142,12 +155,10 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, and filtering by project and assignee. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, and limit/offset pagination. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Use variables and named operations to reuse Apollo requests.
-- Add pagination to limit task-list responses.
 - Add a task-status enum and query projects with their tasks.
 - Study repeated nested lookups (the N+1 problem) and batching.
 - Add authentication, authorization and query limits before exposing real data.
