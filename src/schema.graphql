@@ -2,6 +2,7 @@ type Query{
     hello: String!
     demoTask(id: ID!): Task
     demoTasks(projectId: ID, assigneeId: ID, limit: Int, offset: Int): [Task!]!
+    project(id: ID!): Project
 }
 
 type Task{
@@ -45,6 +46,7 @@ type Mutation{
 type Project{
     id: ID!
     name: String!
+    tasks: [Task!]!
 }
 
 type User{

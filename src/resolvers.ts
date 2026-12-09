@@ -21,6 +21,9 @@ export const resolvers = {
         });
       }
       return findTasks(context.db, args.projectId, args.assigneeId, limit, offset);
+    },
+    project: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
+      return findProjectById(context.db, args.id);
     }
   },
   Mutation: {
@@ -122,6 +125,11 @@ export const resolvers = {
         return null;
       }
       return findUserById(context.db, parent.assigneeId) ?? null;
+    }
+  },
+  Project: {
+    tasks: (parent: { id: string }, _args: unknown, context: GraphQLContext) => {
+       return findTasks(context.db, parent.id);
     }
   }
 };

@@ -67,6 +67,25 @@ In Apollo's Variables panel, use `{"limit": 2, "offset": 0}` for the first page 
 
 Omitted or null limit means unlimited; omitted or null offset means zero. Offset alone skips matching tasks and returns the rest. Limit must be at least 1 and offset at least 0; invalid ranges return `BAD_USER_INPUT`. Pages beyond the end return `[]`. Adding or deleting tasks between requests can shift page contents.
 
+## Query a project and its tasks
+
+```graphql
+query ProjectTasks($projectId: ID!) {
+  project(id: $projectId) {
+    id
+    name
+    tasks {
+      id
+      title
+      status
+      assignee { name }
+    }
+  }
+}
+```
+
+Use variables such as `{"projectId": "p1"}`. A missing project returns `null`. An existing project's `tasks` field returns only its linked tasks in text-ID order, or `[]` when empty. This nested list does not support filtering or pagination yet. You can also request `tasks` through a task's nested `project` field.
+
 ## Create a user
 
 ```graphql
@@ -173,11 +192,10 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, and persisted task-status enums. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, and projects with nested task lists. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Query projects with their tasks.
 - Study repeated nested lookups (the N+1 problem) and batching.
 - Add authentication, authorization and query limits before exposing real data.
 
