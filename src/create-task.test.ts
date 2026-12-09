@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 
 const cases = [
   { name: 'omitted assignee', input: { title: '  New task  ' }, valid: true },
@@ -36,7 +37,7 @@ for (const { name, input, valid } of cases) {
           }
         `,
         variables: { input },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
 
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {

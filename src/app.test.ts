@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 
 test('hello returns the greeting without GraphQL errors', async () => {
   const db = createDatabase();
@@ -10,7 +11,7 @@ test('hello returns the greeting without GraphQL errors', async () => {
   try {
     const response = await server.executeOperation({
       query: 'query { hello }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
 
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
@@ -34,7 +35,7 @@ for (const [id, expected] of [
       const response = await server.executeOperation({
         query: 'query FindDemo($id: ID!) { demoTask(id: $id) { id title } }',
         variables: { id },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
 
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {

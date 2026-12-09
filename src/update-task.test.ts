@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createProject } from './repositories/projects.js';
 import { createUser } from './repositories/users.js';
 import { findTaskById, updateDemoTask } from './repositories/tasks.js';
@@ -68,7 +69,7 @@ for (const { name, input, expected } of cases) {
           }
         }`,
         variables: { input },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         const result = response.body.singleResult;
@@ -120,7 +121,7 @@ for (const input of [{}, { title: null, projectId: 'missing' }]) {
           updateDemoTask(id: "missing", input: $input) { id }
         }`,
         variables: { input },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         assert.equal(response.body.singleResult.errors, undefined);

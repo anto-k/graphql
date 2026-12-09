@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import * as projects from './repositories/projects.js';
 import { createDemoTask } from './repositories/tasks.js';
 
@@ -31,7 +32,7 @@ for (const name of ['  New project  ', '', '   ']) {
           createProject(input: $input) { id name }
         }`,
         variables: { input: { name } },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         const result = response.body.singleResult;
@@ -59,7 +60,7 @@ test('a created project can be linked to a task and queried back', async () => {
   try {
     const created = await server.executeOperation({
       query: 'mutation { createProject(input: { name: "New project" }) { id } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(created.body.kind, 'single');
     if (created.body.kind !== 'single') return;
     assert.equal(created.body.singleResult.errors, undefined);
@@ -69,7 +70,7 @@ test('a created project can be linked to a task and queried back', async () => {
         createDemoTask(input: $input) { id project { id name } assignee { id } }
       }`,
       variables: { input: { title: 'Linked task', projectId: project.id, assigneeId: 'u1' } },
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(linked.body.kind, 'single');
     if (linked.body.kind !== 'single') return;
     assert.equal(linked.body.singleResult.errors, undefined);
@@ -81,7 +82,7 @@ test('a created project can be linked to a task and queried back', async () => {
     const queried = await server.executeOperation({
       query: 'query Task($id: ID!) { demoTask(id: $id) { id project { id name } assignee { id } } }',
       variables: { id: task.id },
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(queried.body.kind, 'single');
     if (queried.body.kind === 'single') {
       assert.equal(queried.body.singleResult.errors, undefined);

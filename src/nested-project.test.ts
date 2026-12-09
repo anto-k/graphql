@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createDemoTask } from './repositories/tasks.js';
 
 test('a nested task query resolves its stored project', async () => {
@@ -11,7 +12,7 @@ test('a nested task query resolves its stored project', async () => {
   try {
     const response = await server.executeOperation({
       query: '{ demoTask(id: "1") { title project { id name } } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
 
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
@@ -39,7 +40,7 @@ test('a task without a project returns null without errors', async () => {
   try {
     const response = await server.executeOperation({
       query: '{ demoTask(id: "unassigned") { id project { name } } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
 
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {

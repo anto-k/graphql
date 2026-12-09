@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import * as tasks from './repositories/tasks.js';
 
 test('task repository lists every task in ID order with relationship IDs', () => {
@@ -38,7 +39,7 @@ test('demoTasks lists tasks with nested projects and assignees', async () => {
     tasks.createDemoTask(db, 'new-task', 'Unlinked task');
     const response = await server.executeOperation({
       query: '{ demoTasks { id title project { id name } assignee { id name } } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
       assert.equal(response.body.singleResult.errors, undefined);
@@ -63,7 +64,7 @@ test('demoTasks returns an empty list without errors when there are no tasks', a
     db.exec('DELETE FROM tasks');
     const response = await server.executeOperation({
       query: '{ demoTasks { id } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
       assert.equal(response.body.singleResult.errors, undefined);

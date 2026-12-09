@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createProject } from './repositories/projects.js';
 import { createDemoTask, findTasks } from './repositories/tasks.js';
 import { createUser } from './repositories/users.js';
@@ -58,7 +59,7 @@ for (const { name, filters, ids } of cases) {
           }
         }`,
         variables: filters,
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         assert.equal(response.body.singleResult.errors, undefined);

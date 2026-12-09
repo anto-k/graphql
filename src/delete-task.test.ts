@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { findProjectById } from './repositories/projects.js';
 import { createDemoTask, deleteDemoTask, findTaskById, findTasks } from './repositories/tasks.js';
 import { findUserById } from './repositories/users.js';
@@ -46,7 +47,7 @@ test('deleteDemoTask returns true then false and queries no longer return the ta
     for (const expected of [true, false]) {
       const response = await server.executeOperation({
         query: 'mutation { deleteDemoTask(id: "1") }',
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         assert.equal(response.body.singleResult.errors, undefined);
@@ -55,7 +56,7 @@ test('deleteDemoTask returns true then false and queries no longer return the ta
     }
     const queried = await server.executeOperation({
       query: '{ demoTask(id: "1") { id } demoTasks { id project { id } assignee { id } } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(queried.body.kind, 'single');
     if (queried.body.kind === 'single') {
       assert.equal(queried.body.singleResult.errors, undefined);
@@ -76,7 +77,7 @@ test('deleteDemoTask returns false without errors for a missing task', async () 
     const before = findTasks(db);
     const response = await server.executeOperation({
       query: 'mutation { deleteDemoTask(id: "missing") }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
       assert.equal(response.body.singleResult.errors, undefined);

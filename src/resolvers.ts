@@ -116,9 +116,10 @@ export const resolvers = {
   Task: {
     project: (parent: { projectId: string | null }, _args: unknown, context: GraphQLContext) => {
       if (parent.projectId === null) {
-        return null;
-      }
-      return findProjectById(context.db, parent.projectId) ?? null;
+       return null;
+     }
+
+     return context.projectById.load(parent.projectId);
     },
     assignee: (parent: { assigneeId: string | null }, _args: unknown, context: GraphQLContext) => {
       if (parent.assigneeId === null) {

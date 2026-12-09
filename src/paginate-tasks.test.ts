@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createDemoTask, findTasks } from './repositories/tasks.js';
 
 function setup() {
@@ -52,7 +53,7 @@ for (const { name, variables, ids } of cases) {
     const db = setup();
     const server = createServer(db);
     try {
-      const response = await server.executeOperation({ query, variables }, { contextValue: { db } });
+      const response = await server.executeOperation({ query, variables }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         assert.equal(response.body.singleResult.errors, undefined);
@@ -70,7 +71,7 @@ for (const variables of [{ limit: 0 }, { limit: -1 }, { offset: -1 }, { limit: 1
     const db = setup();
     const server = createServer(db);
     try {
-      const response = await server.executeOperation({ query, variables }, { contextValue: { db } });
+      const response = await server.executeOperation({ query, variables }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         assert.ok(response.body.singleResult.errors?.length);

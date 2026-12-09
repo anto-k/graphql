@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createDemoTask, findTaskById, initializeDemoTasks, updateDemoTask } from './repositories/tasks.js';
 import { createServer } from './app.js';
 
@@ -74,7 +75,7 @@ for (const status of [undefined, 'TODO', 'IN_PROGRESS', 'DONE', null, 'INVALID']
           createDemoTask(input: $input) { id title status }
         }`,
         variables: { input: { title: 'New task', ...(status === undefined ? {} : { status }) } },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         if (status === null || status === 'INVALID') {
@@ -105,7 +106,7 @@ for (const status of [undefined, 'TODO', 'IN_PROGRESS', 'DONE', null, 'INVALID']
           updateDemoTask(id: "1", input: $input) { id title status }
         }`,
         variables: { input: { title: 'Renamed', ...(status === undefined ? {} : { status }) } },
-      }, { contextValue: { db } });
+      }, { contextValue: createContext(db) });
       assert.equal(response.body.kind, 'single');
       if (response.body.kind === 'single') {
         if (status === null || status === 'INVALID') {
@@ -131,7 +132,7 @@ test('missing task returns null before null-status validation', async () => {
   try {
     const response = await server.executeOperation({
       query: '{ demoTask(id: "missing") { status } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
       assert.equal(response.body.singleResult.errors, undefined);
@@ -139,7 +140,7 @@ test('missing task returns null before null-status validation', async () => {
     }
     const update = await server.executeOperation({
       query: 'mutation { updateDemoTask(id: "missing", input: { status: null }) { status } }',
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(update.body.kind, 'single');
     if (update.body.kind === 'single') {
       assert.equal(update.body.singleResult.errors, undefined);
@@ -161,7 +162,7 @@ test('task reads and filtered pages serialize stored enum values', async () => {
         demoTask(id: "1") { status }
         demoTasks(projectId: "p1", assigneeId: "u1", limit: 1, offset: 1) { id status }
       }`,
-    }, { contextValue: { db } });
+    }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind === 'single') {
       assert.equal(response.body.singleResult.errors, undefined);

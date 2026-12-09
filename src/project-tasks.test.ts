@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from './app.js';
 import { createDatabase } from './database.js';
+import { createContext } from './context.js';
 import { createProject } from './repositories/projects.js';
 import { createDemoTask } from './repositories/tasks.js';
 
@@ -15,7 +16,7 @@ async function execute(query: string, variables?: Record<string, unknown>) {
   createDemoTask(db, 'unlinked', 'Unlinked task');
   const server = createServer(db);
   try {
-    const response = await server.executeOperation({ query, variables }, { contextValue: { db } });
+    const response = await server.executeOperation({ query, variables }, { contextValue: createContext(db) });
     assert.equal(response.body.kind, 'single');
     if (response.body.kind !== 'single') throw new Error('Expected single response');
     return JSON.parse(JSON.stringify(response.body.singleResult));
