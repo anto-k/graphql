@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+type StatusEnum = 'TODO' | 'IN_PROGRESS' | 'DONE';
+
 export function initializeDemoTasks(db: DatabaseSync) {
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('BEGIN');
@@ -32,6 +34,13 @@ export function initializeDemoTasks(db: DatabaseSync) {
 
     if (needsAssigneeColumn) {
       db.exec('ALTER TABLE tasks ADD COLUMN assigneeId TEXT REFERENCES users(id)');
+    }
+
+    const needsStatusColumn = !db.prepare('PRAGMA table_info(tasks)').all()
+      .some(column => column.name === 'status');
+
+    if (needsStatusColumn) {
+      db.exec("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'TODO' CHECK (status IN ('TODO', 'IN_PROGRESS', 'DONE'))");
     }
 
     db.exec('CREATE INDEX IF NOT EXISTS tasks_project_id_idx ON tasks(projectId)');
@@ -99,12 +108,12 @@ export function findTasks(db: DatabaseSync, projectId?: string | null, assigneeI
   return db.prepare(sql).all(...values);
 }
 
-export function createDemoTask(db: DatabaseSync, id: string, title: string, assigneeId: string | null = null, projectId: string | null = null) {
-  db.prepare('INSERT INTO tasks (id, title, assigneeId, projectId) VALUES (?, ?, ?, ?)').run(id, title, assigneeId, projectId);
+export function createDemoTask(db: DatabaseSync, id: string, title: string, assigneeId: string | null = null, projectId: string | null = null, status: StatusEnum = 'TODO') {
+  db.prepare('INSERT INTO tasks (id, title, assigneeId, projectId, status) VALUES (?, ?, ?, ?, ?)').run(id, title, assigneeId, projectId, status);
   return findTaskById(db, id);
 }
 
-export function updateDemoTask(db: DatabaseSync, id: string, title?: string, assigneeId?: string | null, projectId?: string | null) {
+export function updateDemoTask(db: DatabaseSync, id: string, title?: string, assigneeId?: string | null, projectId?: string | null, status?: StatusEnum) {
   const current = findTaskById(db, id);
   if (!current) {
     return undefined;
@@ -118,7 +127,10 @@ export function updateDemoTask(db: DatabaseSync, id: string, title?: string, ass
    const assigneeId_new =
      assigneeId !== undefined ? assigneeId : current.assigneeId;
 
-  db.prepare('UPDATE tasks SET title = ?, assigneeId = ?, projectId = ? WHERE id = ?').run(title_new, assigneeId_new, projectId_new, id);
+   const status_new =
+     status !== undefined ? status : current.status;
+
+  db.prepare('UPDATE tasks SET title = ?, assigneeId = ?, projectId = ?, status = ? WHERE id = ?').run(title_new, assigneeId_new, projectId_new, status_new, id);
   return findTaskById(db, id);
 }
 

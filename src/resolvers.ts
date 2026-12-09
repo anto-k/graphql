@@ -4,6 +4,8 @@ import { createDemoTask, deleteDemoTask, findTaskById, findTasks, updateDemoTask
 import { findProjectById, createProject } from './repositories/projects.js';
 import { createUser, findUserById } from './repositories/users.js';
 
+type StatusEnum = 'TODO' | 'IN_PROGRESS' | 'DONE';
+
 export const resolvers = {
   Query: {
     hello: () => 'Hello, GraphQL!',
@@ -22,10 +24,15 @@ export const resolvers = {
     }
   },
   Mutation: {
-    createDemoTask: (_parent: unknown, args: { input: { title: string, assigneeId?: string | null, projectId?: string | null } }, context: GraphQLContext) => {
+    createDemoTask: (_parent: unknown, args: { input: { title: string, assigneeId?: string | null, projectId?: string | null, status?: StatusEnum | null } }, context: GraphQLContext) => {
       const title = args.input.title.trim();
       const assigneeId = args.input.assigneeId ?? null;
       const projectId = args.input.projectId ?? null;
+      if (args.input.status === null) {
+        throw new GraphQLError('Invalid status value', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
       if (assigneeId !== null && !findUserById(context.db, assigneeId)) {
         throw new GraphQLError('Assignee not found', {
           extensions: { code: 'BAD_USER_INPUT' },
@@ -42,7 +49,8 @@ export const resolvers = {
         });
       }
 
-      return createDemoTask(context.db, crypto.randomUUID(), title, assigneeId, projectId);
+      const status = args.input.status ?? 'TODO';
+      return createDemoTask(context.db, crypto.randomUUID(), title, assigneeId, projectId, status);
     },
     createProject: (_parent: unknown, args: { input: { name: string } }, context: GraphQLContext) => {
       const name = args.input.name.trim();
@@ -63,7 +71,7 @@ export const resolvers = {
       }
       return createUser(context.db, crypto.randomUUID(), name);
     },
-    updateDemoTask: (_parent: unknown, args: { id: string, input: { title?: string | null, assigneeId?: string | null, projectId?: string | null } }, context: GraphQLContext) => {
+    updateDemoTask: (_parent: unknown, args: { id: string, input: { title?: string | null, assigneeId?: string | null, projectId?: string | null, status?: StatusEnum | null } }, context: GraphQLContext) => {
       const task = findTaskById(context.db, args.id);
       if (!task) {
        return null
@@ -90,7 +98,13 @@ export const resolvers = {
           extensions: { code: 'BAD_USER_INPUT' },
         });
       }
-      return updateDemoTask(context.db, args.id, title, assigneeId, projectId);
+      const status = args.input.status;
+      if (status === null) {
+        throw new GraphQLError('Invalid status value', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return updateDemoTask(context.db, args.id, title, assigneeId, projectId, status);
     },
     deleteDemoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
       return deleteDemoTask(context.db, args.id);

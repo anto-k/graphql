@@ -141,6 +141,24 @@ All update input fields are optional:
 
 Unknown project and assignee IDs are rejected with `BAD_USER_INPUT`. Validation failures leave the task unchanged. A missing task returns `null` before the resolver validates the input values.
 
+## Task status
+
+Every task has a required `status`, using the GraphQL `StatusEnum` values `TODO`, `IN_PROGRESS` and `DONE`. Existing tasks receive `TODO` when the database is upgraded. New tasks default to `TODO` when status is omitted, or accept an explicit enum value in `CreateDemoTaskInput`.
+
+```graphql
+mutation ChangeTaskStatus($taskId: ID!, $status: StatusEnum!) {
+  updateDemoTask(id: $taskId, input: { status: $status }) {
+    id
+    title
+    status
+  }
+}
+```
+
+Supply variables such as `{"taskId": "1", "status": "IN_PROGRESS"}`. In GraphQL query text, enum literals are unquoted (for example, `status: DONE`); in JSON variables, their values are strings.
+
+Omitting status during an update keeps its current value. Explicit null is rejected during creation and updates with `BAD_USER_INPUT`. Unknown enum values are rejected by GraphQL. Any transition between the three statuses is allowed. Request `status` in task queries or mutation results to read it. Status filtering is not implemented.
+
 ## Delete a task
 
 Deletion permanently removes a task. Use a throwaway task when practising; its project and user records will remain.
@@ -155,11 +173,11 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, and limit/offset pagination. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, and persisted task-status enums. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Add a task-status enum and query projects with their tasks.
+- Query projects with their tasks.
 - Study repeated nested lookups (the N+1 problem) and batching.
 - Add authentication, authorization and query limits before exposing real data.
 

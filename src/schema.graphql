@@ -4,24 +4,26 @@ type Query{
     demoTasks(projectId: ID, assigneeId: ID, limit: Int, offset: Int): [Task!]!
 }
 
-
 type Task{
     id: ID!
     title: String
     project: Project
     assignee: User
+    status: StatusEnum!
 }
 
 input CreateDemoTaskInput{
     title:String!
     assigneeId: ID
     projectId: ID
+    status: StatusEnum
 }
 
 input UpdateDemoTaskInput{
     title:String
     assigneeId: ID
     projectId: ID
+    status: StatusEnum
 }
 
 input CreateProjectInput{
@@ -48,4 +50,10 @@ type Project{
 type User{
     id: ID!
     name: String!
+}
+
+enum StatusEnum{
+    TODO
+    IN_PROGRESS
+    DONE
 }
