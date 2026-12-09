@@ -192,11 +192,11 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, projects with nested task lists, and request-scoped project batching with DataLoader. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, projects with nested task lists, and request-scoped project and assignee batching with DataLoader. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Extend batching to assignees and project task lists where repeated lookups occur.
+- Extend batching to project task lists where repeated lookups occur.
 - Add authentication, authorization and query limits before exposing real data.
 
 This is a learning API, not a production-ready service. It has no authentication or authorization; anyone who can access the endpoint can modify its data.
@@ -230,11 +230,11 @@ Tests create independent in-memory databases by default. The file-creation test 
 
 ## Request flow
 
-`server.ts` creates the database and calls `createContext(db)` for each request. Each context shares the database connection but owns a fresh `projectById` DataLoader. Creating the loader does not run SQL.
+`server.ts` creates the database and calls `createContext(db)` for each request. Each context shares the database connection but owns fresh `projectById` and `usersById` DataLoaders. Creating the loaders does not run SQL.
 
 The `demoTask` resolver calls `findTaskById` in the task repository, where a parameterized SQL statement fetches the row. When nested task projects are requested, `Task.project` calls the loader. It collects project IDs into batches, reuses duplicate lookups within the request, and calls `findProjectsByIds` with a parameterized `IN` query. The batch function returns results in requested ID order, using null for missing projects. Later uncached lookups can cause another batch during the same request.
 
-An isolated regression test verifies that five tasks with nested projects use two SQL reads: one for tasks and one for projects, rather than the previous six. Queries without nested projects do not trigger project reads. `Task.assignee` and `Project.tasks` still perform direct repository lookups; they are not batched yet.
+An isolated regression test verifies that five tasks with nested projects use two SQL reads: one for tasks and one for projects, rather than the previous six. Queries without nested projects do not trigger project reads. `Task.assignee` uses `usersById` and `findUsersByIds` in the same way. Tests verify that five tasks requesting only assignees use two reads, while requesting projects and assignees together uses three. Null relationships do not trigger loader reads. `Project.tasks` still performs direct repository lookups and is not batched yet.
 
 GraphQL selects the requested fields and serializes the response. Apollo closes the database when the server stops.
 

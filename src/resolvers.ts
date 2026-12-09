@@ -125,7 +125,7 @@ export const resolvers = {
       if (parent.assigneeId === null) {
         return null;
       }
-      return findUserById(context.db, parent.assigneeId) ?? null;
+      return context.usersById.load(parent.assigneeId);
     }
   },
   Project: {
