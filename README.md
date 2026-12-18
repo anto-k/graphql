@@ -192,11 +192,13 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Add authentication, authorization and query limits before exposing real data.
+- Add pagination caps and paginate nested project task lists.
+- Add authentication and authorization before exposing real data.
+- Add broader query-cost and request limits.
 
 This is a learning API, not a production-ready service. It has no authentication or authorization; anyone who can access the endpoint can modify its data.
 
@@ -236,6 +238,14 @@ The `demoTask` resolver calls `findTaskById` in the task repository, where a par
 An isolated regression test verifies that five tasks with nested projects use two SQL reads: one for tasks and one for projects, rather than the previous six. Queries without nested projects do not trigger project reads. `Task.assignee` uses `usersById` and `findUsersByIds` in the same way. Tests verify that five tasks requesting only assignees use two reads, while requesting projects and assignees together uses three. Null relationships do not trigger loader reads. `Project.tasks` uses `tasksByProjectId` and `findTasksByProjectIds` to fetch task lists for multiple projects in one parameterized query. The loader groups tasks by project, preserves task-ID ordering and returns an empty list for projects without tasks. Tests verify that five tasks requesting `project { tasks { id } }` use three reads: the root tasks, related projects and nested task lists. Successful task creation, updates and deletion clear this request's task-list cache so later mutation fields see fresh lists.
 
 GraphQL selects the requested fields and serializes the response. Apollo closes the database when the server stops.
+
+## Operation depth limit
+
+Apollo uses `@graphile/depth-limit` to reject queries and mutations deeper than 4 object-selection levels before resolvers run. Its exported adapter types also require `@envelop/core`, installed as a development dependency for type-checking; this server does not use Envelop. The top-level object field counts as level 1; scalar fields do not add a level. For example, `demoTasks { project { tasks { assignee { name } } } }` has depth 4 and is allowed. Adding another object level is rejected with `GRAPHQL_VALIDATION_FAILED`, without running database queries or mutations.
+
+Aliases and fragments cannot bypass the limit. Fragment wrappers do not add depth, but the fields inside them do. The package's other defaults remain active: up to 4 nested list selections and 2 recursive uses of a field. Introspection has separate defaults (depth 12, list depth 3, recursive field depth 2), allowing the standard development schema explorer query. Production introspection remains disabled.
+
+Depth measures nesting, not the number of returned records or sibling fields. It does not replace pagination caps, query-cost limits, authentication or authorization.
 
 ## Known dependency warning
 

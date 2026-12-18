@@ -13,10 +13,12 @@
   },
   "dependencies": {
     "@apollo/server": "^5.5.4",
+    "@graphile/depth-limit": "^0.4.0",
     "dataloader": "^2.2.3",
     "graphql": "^16.15.0"
   },
   "devDependencies": {
+    "@envelop/core": "^6.0.2",
     "@types/node": "^24.19.4",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"

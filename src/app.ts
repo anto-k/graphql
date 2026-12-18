@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ApolloServer } from '@apollo/server';
+import { depthLimit } from '@graphile/depth-limit';
 import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { resolvers } from './resolvers.js';
@@ -13,6 +14,7 @@ export function createServer(db: DatabaseSync) {
   return new ApolloServer<GraphQLContext>({
     typeDefs,
     resolvers,
+    validationRules: [depthLimit({ maxDepth: 4 })],
     introspection: development,
     plugins: [
       {
