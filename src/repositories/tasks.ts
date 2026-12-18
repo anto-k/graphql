@@ -67,8 +67,21 @@ export function initializeDemoTasks(db: DatabaseSync) {
   }
 }
 
-// Exercise: export findTaskById(db: DatabaseSync, id: string).
-// Return the matching row using a parameterized SELECT, or undefined when missing.
+export function findTasksByProjectIds(
+  db: DatabaseSync,
+  projectIds: readonly string[]
+) {
+  if (projectIds.length === 0) {
+    return [];
+  }
+
+  const placeholders = projectIds.map(() => '?').join(', ');
+  const statement = db.prepare(
+    `SELECT * FROM tasks WHERE projectId IN (${placeholders}) ORDER BY id`
+  );
+
+  return statement.all(...projectIds);
+}
 
 export function findTaskById(db: DatabaseSync, id: string) {
   const statement = db.prepare('SELECT * FROM tasks WHERE id = ?');
@@ -118,17 +131,17 @@ export function updateDemoTask(db: DatabaseSync, id: string, title?: string, ass
   if (!current) {
     return undefined;
   }
-   const title_new =
-     title !== undefined ? title : current.title;
+  const title_new =
+    title !== undefined ? title : current.title;
 
-   const projectId_new =
-     projectId !== undefined ? projectId : current.projectId;
+  const projectId_new =
+    projectId !== undefined ? projectId : current.projectId;
 
-   const assigneeId_new =
-     assigneeId !== undefined ? assigneeId : current.assigneeId;
+  const assigneeId_new =
+    assigneeId !== undefined ? assigneeId : current.assigneeId;
 
-   const status_new =
-     status !== undefined ? status : current.status;
+  const status_new =
+    status !== undefined ? status : current.status;
 
   db.prepare('UPDATE tasks SET title = ?, assigneeId = ?, projectId = ?, status = ? WHERE id = ?').run(title_new, assigneeId_new, projectId_new, status_new, id);
   return findTaskById(db, id);

@@ -53,7 +53,9 @@ export const resolvers = {
       }
 
       const status = args.input.status ?? 'TODO';
-      return createDemoTask(context.db, crypto.randomUUID(), title, assigneeId, projectId, status);
+      const task = createDemoTask(context.db, crypto.randomUUID(), title, assigneeId, projectId, status);
+      context.tasksByProjectId.clearAll();
+      return task;
     },
     createProject: (_parent: unknown, args: { input: { name: string } }, context: GraphQLContext) => {
       const name = args.input.name.trim();
@@ -107,10 +109,14 @@ export const resolvers = {
           extensions: { code: 'BAD_USER_INPUT' },
         });
       }
-      return updateDemoTask(context.db, args.id, title, assigneeId, projectId, status);
+      const updatedTask = updateDemoTask(context.db, args.id, title, assigneeId, projectId, status);
+      if (updatedTask) context.tasksByProjectId.clearAll();
+      return updatedTask;
     },
     deleteDemoTask: (_parent: unknown, args: { id: string }, context: GraphQLContext) => {
-      return deleteDemoTask(context.db, args.id);
+      const deleted = deleteDemoTask(context.db, args.id);
+      if (deleted) context.tasksByProjectId.clearAll();
+      return deleted;
     } 
   },
   Task: {
@@ -130,7 +136,7 @@ export const resolvers = {
   },
   Project: {
     tasks: (parent: { id: string }, _args: unknown, context: GraphQLContext) => {
-       return findTasks(context.db, parent.id);
+      return context.tasksByProjectId.load(parent.id);
     }
   }
 };
