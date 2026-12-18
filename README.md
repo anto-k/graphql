@@ -194,10 +194,15 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination with default and maximum page sizes for `demoTasks` and `Project.tasks`, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
 
-Suggested next lessons:
+Learned conceptually (not implemented):
 
-- Add authentication and authorization before exposing real data.
-- Add broader query-cost and request limits.
+- JWT verification and authenticated identity in GraphQL context; how this maps to Express authentication middleware.
+- Authorization using trusted JWT roles, ownership and project membership, with shared service checks across resolvers and access-filtered list queries.
+- Resolver organization and separation of resolvers, business services and SQL repositories.
+- Query-cost estimation using field weights and list-size multipliers, including nested lists, aliases, fragments and variables; rejecting operations above a budget before execution.
+- How depth limits, pagination, request-scoped DataLoader batching/caching and query-cost limits address different sources of work.
+
+The planned learning topics are complete. Authentication, authorization, query-cost enforcement and broader request limits remain unimplemented; learning these concepts does not make this API production-ready.
 
 This is a learning API, not a production-ready service. It has no authentication or authorization; anyone who can access the endpoint can modify its data.
 
