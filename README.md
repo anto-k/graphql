@@ -208,35 +208,9 @@ This is a learning API, not a production-ready service. It has no authentication
 
 ## Concepts learned without implementation
 
-These topics were discussed but left out of the application at the learner's request. They are not unnecessary features: a publicly accessible API with real data needs access controls and protections against excessive work. No login system, verified caller, project-membership policy or measured query-cost budget was added during these lessons.
+See the [GraphQL security implementation guide](docs/graphql-security-guide.md) for how and why to implement JWT authentication, shared authorization services, query-cost budgets and related request limits. It includes TypeScript/SQL examples, context and resolver wiring, and tests to write before enabling them.
 
-### Authentication: identify the caller
-
-The client sends `Authorization: Bearer <token>`. The backend verifies the JWT signature using a trusted issuer's key, restricts allowed signing algorithms, and checks expiry, issuer and audience. Decoding a token without verifying it is insufficient. The context function puts verified identity and relevant claims into `context.user`; resolvers never trust a caller identity supplied as a GraphQL argument. In an Express integration, authentication middleware can verify the token and Apollo context can copy the verified identity from `req.user`.
-
-This establishes who sent the request. It does not establish which projects that person may access. Protected operations reject missing authentication with `UNAUTHENTICATED`; whether public operations allow an anonymous context is an API policy choice. A complete login/token-issuance flow was not implemented because this lesson covered how existing JWT authentication connects to GraphQL, rather than building an identity system.
-
-### Authorization: enforce permissions on resources and actions
-
-A shared service checks the verified caller against a defined rule before returning protected data or performing a write. For example, an application admin might manage users, while project membership permits reading tasks and an editor role permits changing them. Missing authentication is distinct from an authenticated caller lacking permission, typically reported as `FORBIDDEN`. Some APIs instead hide the existence of inaccessible resources; apply that policy consistently.
-
-Use the same permission rules for every access path: a task can be reached through a direct lookup, a root list or a project's nested list. Filter list queries by access before applying pagination. Moving a task between projects requires permission for both the source and destination. If permissions can change concurrently, use a transaction or permission-conditioned write where needed. DataLoader caches must remain request-scoped, and cached data must not bypass permission checks.
-
-A verified JWT role can support application-wide checks, but project-specific membership usually comes from server-side data. Only the trusted issuer may assign privileged roles. Token claims can become stale after permissions change; short token lifetimes limit that window, while immediate enforcement requires current server-side permission or revocation checks. Authorization was not implemented because the application has no verified caller or agreed ownership/membership rules to enforce.
-
-### Query-cost limits: bound the estimated work of an operation
-
-A complexity analyzer examines the selected operation before execution, assigns field weights, multiplies child costs by expected list sizes, and totals the branches. For this API, it must use pagination variables and the actual default of 20 for omitted/null limits, account for nested lists, aliases and fragment selections, and reject operations above a configured budget before any resolver reads or writes. An Apollo request-lifecycle plugin can invoke an analyzer before execution. Choose and test a budget using representative legitimate operations; cost units are an estimate, not milliseconds or an exact SQL-query count.
-
-Depth and page-size caps alone do not bound total work. An operation can select many shallow lists, or request 100 tasks each containing 100 nested tasks. DataLoader may reduce SQL reads without removing repeated fields or entries from the JSON response. Cost enforcement was left conceptual rather than adding an unmeasured budget to this learning API.
-
-### Related production controls
-
-Rate limiting controls repeated requests, since many cheap operations can still overwhelm a service. It is commonly enforced at a gateway or application layer using caller identity and/or client IP; HTTP request counts alone may be insufficient if operation batching is enabled. Body-size limits, execution timeouts and database-side statement timeouts address different failure modes. A timed-out HTTP response does not necessarily cancel database work. These controls were mentioned as complements, not implemented or tested here.
-
-### Resolver and service organization
-
-A single resolver file is reasonable for this project's size. As it grows, split resolvers by task, project and user domains and combine their maps at server setup. Keep reusable business operations and permission rules in services, with SQL in repositories. This makes rules consistent across different entry points; splitting files by itself does not enforce security. No resolver reorganization or authorization service was added because neither was needed for the implemented lessons.
+These topics were learned conceptually; the examples are not installed or integrated into this application. The guide also explains resolver/service organization and the limits of the protections already implemented.
 
 ## Useful commands
 
