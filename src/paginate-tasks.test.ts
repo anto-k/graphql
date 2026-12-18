@@ -66,6 +66,95 @@ for (const { name, variables, ids } of cases) {
   });
 }
 
+function setupLargeList() {
+  const db = createDatabase();
+  db.prepare('DELETE FROM tasks').run();
+  for (let i = 1; i <= 105; i++) {
+    createDemoTask(db, `task-${String(i).padStart(3, '0')}`, `Task ${i}`,
+      i % 2 === 0 ? 'u1' : null, i <= 80 ? 'p1' : null);
+  }
+  return db;
+}
+
+for (const { name, variables, start, count } of [
+  { name: 'omitted limit defaults to 20', variables: {}, start: 1, count: 20 },
+  { name: 'null limit defaults to 20', variables: { limit: null }, start: 1, count: 20 },
+  { name: 'null offset defaults to zero', variables: { offset: null }, start: 1, count: 20 },
+  { name: 'offset only still defaults to 20', variables: { offset: 5 }, start: 6, count: 20 },
+  { name: 'null limit with offset defaults to 20', variables: { limit: null, offset: 5 }, start: 6, count: 20 },
+  { name: 'explicit maximum of 100 is allowed', variables: { limit: 100 }, start: 1, count: 100 },
+  { name: 'last page can be shorter', variables: { offset: 100 }, start: 101, count: 5 },
+]) {
+  test(`GraphQL page-size cap: ${name}`, async () => {
+    const db = setupLargeList();
+    const server = createServer(db);
+    try {
+      const response = await server.executeOperation({ query, variables }, { contextValue: createContext(db) });
+      assert.equal(response.body.kind, 'single');
+      if (response.body.kind === 'single') {
+        assert.equal(response.body.singleResult.errors, undefined);
+        const tasks = response.body.singleResult.data?.demoTasks as Array<{ id: string }>;
+        const expected = Array.from({ length: count }, (_, i) => `task-${String(start + i).padStart(3, '0')}`);
+        assert.deepEqual(tasks.map(task => task.id), expected);
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+}
+
+test('GraphQL default page size applies after both relationship filters and offset', async () => {
+  const db = setupLargeList();
+  const server = createServer(db);
+  try {
+    const response = await server.executeOperation({
+      query, variables: { projectId: 'p1', assigneeId: 'u1', offset: 5 },
+    }, { contextValue: createContext(db) });
+    assert.equal(response.body.kind, 'single');
+    if (response.body.kind === 'single') {
+      assert.equal(response.body.singleResult.errors, undefined);
+      const tasks = response.body.singleResult.data?.demoTasks as Array<{ id: string }>;
+      assert.deepEqual(tasks.map(task => task.id),
+        Array.from({ length: 20 }, (_, i) => `task-${String(12 + i * 2).padStart(3, '0')}`));
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
+test('GraphQL rejects limit 101 before reading task rows', async () => {
+  const db = setupLargeList();
+  const server = createServer(db);
+  try {
+    const prepare = db.prepare.bind(db);
+    const statements: string[] = [];
+    db.prepare = (sql: string) => {
+      statements.push(sql);
+      return prepare(sql);
+    };
+    const response = await server.executeOperation({ query, variables: { limit: 101 } }, {
+      contextValue: createContext(db),
+    });
+    assert.equal(response.body.kind, 'single');
+    if (response.body.kind === 'single') {
+      assert.ok(response.body.singleResult.errors?.length);
+      assert.equal(response.body.singleResult.errors[0].extensions?.code, 'BAD_USER_INPUT');
+    }
+    assert.deepEqual(statements, []);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('repository remains unlimited when called without pagination', () => {
+  const db = setupLargeList();
+  try {
+    assert.equal(findTasks(db).length, 105);
+  } finally {
+    db.close();
+  }
+});
+
 for (const variables of [{ limit: 0 }, { limit: -1 }, { offset: -1 }, { limit: 1.5 }, { offset: 0.5 }]) {
   test(`GraphQL rejects invalid pagination ${JSON.stringify(variables)}`, async () => {
     const db = setup();

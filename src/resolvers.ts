@@ -13,9 +13,9 @@ export const resolvers = {
       return findTaskById(context.db, args.id);
     },
     demoTasks: (_parent: unknown, args: { projectId?: string | null, assigneeId?: string | null, limit?: number | null, offset?: number | null }, context: GraphQLContext) => {
-      const limit = args.limit ?? null;
-      const offset = args.offset ?? null;
-      if ((limit !== null && limit < 1) || (offset !== null && offset < 0)) {
+      const limit = args.limit ?? 20;
+      const offset = args.offset ?? 0;
+      if (limit < 1 || limit > 100 || offset < 0) {
         throw new GraphQLError('Invalid limit or offset', {
           extensions: { code: 'BAD_USER_INPUT' },
         });
@@ -79,7 +79,7 @@ export const resolvers = {
     updateDemoTask: (_parent: unknown, args: { id: string, input: { title?: string | null, assigneeId?: string | null, projectId?: string | null, status?: StatusEnum | null } }, context: GraphQLContext) => {
       const task = findTaskById(context.db, args.id);
       if (!task) {
-       return null
+        return null
       }
       if (
         args.input.title === null ||
@@ -89,7 +89,7 @@ export const resolvers = {
           extensions: { code: 'BAD_USER_INPUT' },
         });
       }
-     const title = args.input.title?.trim();
+      const title = args.input.title?.trim();
       const assigneeId = args.input.assigneeId;
       const projectId = args.input.projectId;
       if (assigneeId !== undefined &&
@@ -97,7 +97,7 @@ export const resolvers = {
         throw new GraphQLError('Assignee not found', {
           extensions: { code: 'BAD_USER_INPUT' },
         });
-        }
+      }
       if (projectId !== undefined && projectId !== null && !findProjectById(context.db, projectId)) {
         throw new GraphQLError('Project not found', {
           extensions: { code: 'BAD_USER_INPUT' },
@@ -117,15 +117,15 @@ export const resolvers = {
       const deleted = deleteDemoTask(context.db, args.id);
       if (deleted) context.tasksByProjectId.clearAll();
       return deleted;
-    } 
+    }
   },
   Task: {
     project: (parent: { projectId: string | null }, _args: unknown, context: GraphQLContext) => {
       if (parent.projectId === null) {
-       return null;
-     }
+        return null;
+      }
 
-     return context.projectById.load(parent.projectId);
+      return context.projectById.load(parent.projectId);
     },
     assignee: (parent: { assigneeId: string | null }, _args: unknown, context: GraphQLContext) => {
       if (parent.assigneeId === null) {

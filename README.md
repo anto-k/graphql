@@ -65,7 +65,7 @@ query TaskPage($limit: Int, $offset: Int) {
 
 In Apollo's Variables panel, use `{"limit": 2, "offset": 0}` for the first page and `{"limit": 2, "offset": 2}` for the next. You can combine pagination with either relationship filter.
 
-Omitted or null limit means unlimited; omitted or null offset means zero. Offset alone skips matching tasks and returns the rest. Limit must be at least 1 and offset at least 0; invalid ranges return `BAD_USER_INPUT`. Pages beyond the end return `[]`. Adding or deleting tasks between requests can shift page contents.
+Omitted or null limit defaults to 20; omitted or null offset means zero. Offset alone skips matching tasks and returns up to 20. Limit must be between 1 and 100 inclusive and offset at least 0; invalid ranges return `BAD_USER_INPUT` rather than being silently clamped. Pages beyond the end return `[]`. Adding or deleting tasks between requests can shift page contents.
 
 ## Query a project and its tasks
 
@@ -192,11 +192,11 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination with default and maximum page sizes for `demoTasks`, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Add pagination caps and paginate nested project task lists.
+- Paginate and cap nested project task lists.
 - Add authentication and authorization before exposing real data.
 - Add broader query-cost and request limits.
 
