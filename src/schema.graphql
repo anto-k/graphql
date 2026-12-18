@@ -46,7 +46,7 @@ type Mutation{
 type Project{
     id: ID!
     name: String!
-    tasks: [Task!]!
+    tasks(limit: Int, offset: Int): [Task!]!
 }
 
 type User{

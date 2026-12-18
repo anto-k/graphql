@@ -22,11 +22,17 @@ type TaskRow = {
   status: 'TODO' | 'IN_PROGRESS' | 'DONE';
 };
 
+type TaskPage = {
+  projectId: string;
+  limit: number;
+  offset: number;
+};
+
 export interface GraphQLContext {
   db: DatabaseSync;
   projectById: DataLoader<string, ProjectRow | null>;
   usersById: DataLoader<string, UserRow | null>;
-  tasksByProjectId: DataLoader<string, TaskRow[]>;
+  tasksByProjectId: DataLoader<TaskPage, TaskRow[], string>;
 }
 
 export function createContext(db: DatabaseSync): GraphQLContext {
@@ -43,25 +49,37 @@ export function createContext(db: DatabaseSync): GraphQLContext {
     }
   );
 
-  const tasksByProjectId = new DataLoader<string, TaskRow[]>(
-    async (projectIds) => {
-      const tasks = findTasksByProjectIds(db, projectIds) as TaskRow[];
-
-      const tasksByProjectId = new Map<string, TaskRow[]>();
-
-      for (const task of tasks) {
-        if (task.projectId === null) continue;
-
-        const projectTasks = tasksByProjectId.get(task.projectId) ?? [];
-        projectTasks.push(task);
-        tasksByProjectId.set(task.projectId, projectTasks);
+  const tasksByProjectId = new DataLoader<TaskPage, TaskRow[], string>(
+    async (keys) => {
+      const groups = new Map<string, TaskPage[]>();
+      for (const key of keys) {
+        const pageSettings = JSON.stringify([key.limit, key.offset]);
+        const group = groups.get(pageSettings) ?? [];
+        group.push(key);
+        groups.set(pageSettings, group);
       }
 
-      return projectIds.map(
-        projectId => tasksByProjectId.get(projectId) ?? []
-      );
+      const results = new Map<TaskPage, TaskRow[]>();
+      for (const group of groups.values()) {
+        const { limit, offset } = group[0];
+        const tasks = findTasksByProjectIds(
+          db, group.map(key => key.projectId), limit, offset
+        ) as TaskRow[];
+        const tasksByProject = new Map<string, TaskRow[]>();
+        for (const task of tasks) {
+          if (task.projectId === null) continue;
+          const projectTasks = tasksByProject.get(task.projectId) ?? [];
+          projectTasks.push(task);
+          tasksByProject.set(task.projectId, projectTasks);
+        }
+        for (const key of group) {
+          results.set(key, tasksByProject.get(key.projectId) ?? []);
+        }
+      }
 
-    }
+      return keys.map(key => results.get(key) ?? []);
+    },
+    { cacheKeyFn: key => JSON.stringify([key.projectId, key.limit, key.offset]) }
   );
 
   const usersById = new DataLoader<string, UserRow | null>(

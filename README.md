@@ -70,11 +70,11 @@ Omitted or null limit defaults to 20; omitted or null offset means zero. Offset 
 ## Query a project and its tasks
 
 ```graphql
-query ProjectTasks($projectId: ID!) {
+query ProjectTasks($projectId: ID!, $limit: Int, $offset: Int) {
   project(id: $projectId) {
     id
     name
-    tasks {
+    tasks(limit: $limit, offset: $offset) {
       id
       title
       status
@@ -84,7 +84,7 @@ query ProjectTasks($projectId: ID!) {
 }
 ```
 
-Use variables such as `{"projectId": "p1"}`. A missing project returns `null`. An existing project's `tasks` field returns only its linked tasks in text-ID order, or `[]` when empty. This nested list does not support filtering or pagination yet. You can also request `tasks` through a task's nested `project` field.
+Use variables such as `{"projectId": "p1", "limit": 10, "offset": 0}`; change offset to 10 for the next page. A missing project returns `null`. An existing project's `tasks` field returns only its linked tasks in text-ID order, or `[]` when empty or beyond the last page. Omitted or null limit defaults to 20; omitted or null offset defaults to zero. Limit must be 1–100 and offset at least zero, otherwise `BAD_USER_INPUT` is returned. Because `tasks` is non-null, invalid pagination makes its enclosing project null through normal GraphQL error propagation. Nested filtering is not supported. You can also request paginated `tasks` through a task's nested `project` field. Each project's page is independent; changes between requests can shift offset-based pages.
 
 ## Create a user
 
@@ -192,11 +192,10 @@ Returns `true` if the task was deleted, or `false` if it did not exist. Repeatin
 
 ## Learning progress
 
-Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination with default and maximum page sizes for `demoTasks`, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
+Completed: schema types and nullability, query and mutation resolvers, nested relationships, SQLite persistence, input validation, task creation/read/update/deletion, filtering by project and assignee, variables and named operations, limit/offset pagination with default and maximum page sizes for `demoTasks` and `Project.tasks`, persisted task-status enums, projects with nested task lists, and request-scoped project, assignee and project task-list batching with DataLoader, and operation depth validation. Automated tests cover these operations using isolated databases.
 
 Suggested next lessons:
 
-- Paginate and cap nested project task lists.
 - Add authentication and authorization before exposing real data.
 - Add broader query-cost and request limits.
 
@@ -235,7 +234,7 @@ Tests create independent in-memory databases by default. The file-creation test 
 
 The `demoTask` resolver calls `findTaskById` in the task repository, where a parameterized SQL statement fetches the row. When nested task projects are requested, `Task.project` calls the loader. It collects project IDs into batches, reuses duplicate lookups within the request, and calls `findProjectsByIds` with a parameterized `IN` query. The batch function returns results in requested ID order, using null for missing projects. Later uncached lookups can cause another batch during the same request.
 
-An isolated regression test verifies that five tasks with nested projects use two SQL reads: one for tasks and one for projects, rather than the previous six. Queries without nested projects do not trigger project reads. `Task.assignee` uses `usersById` and `findUsersByIds` in the same way. Tests verify that five tasks requesting only assignees use two reads, while requesting projects and assignees together uses three. Null relationships do not trigger loader reads. `Project.tasks` uses `tasksByProjectId` and `findTasksByProjectIds` to fetch task lists for multiple projects in one parameterized query. The loader groups tasks by project, preserves task-ID ordering and returns an empty list for projects without tasks. Tests verify that five tasks requesting `project { tasks { id } }` use three reads: the root tasks, related projects and nested task lists. Successful task creation, updates and deletion clear this request's task-list cache so later mutation fields see fresh lists.
+An isolated regression test verifies that five tasks with nested projects use two SQL reads: one for tasks and one for projects, rather than the previous six. Queries without nested projects do not trigger project reads. `Task.assignee` uses `usersById` and `findUsersByIds` in the same way. Tests verify that five tasks requesting only assignees use two reads, while requesting projects and assignees together uses three. Null relationships do not trigger loader reads. `Project.tasks` uses `tasksByProjectId` and `findTasksByProjectIds` to fetch pages for multiple projects. The loader caches by project ID, limit and offset, and batches projects with the same page settings into one parameterized query. Different page settings use separate batched reads. SQL uses `ROW_NUMBER() OVER (PARTITION BY projectId ORDER BY id)` to select a page per project before returning rows, rather than limiting the combined result or fetching every row into JavaScript. This bounds returned rows, but SQLite may still scan and rank many matching tasks. The loader preserves task-ID ordering and returns an empty list for projects without tasks. Tests verify that five tasks requesting `project { tasks { id } }` with the same page settings use three reads: the root tasks, related projects and nested task pages. Successful task creation, updates and deletion clear all this request's cached task pages so later mutation fields see fresh lists.
 
 GraphQL selects the requested fields and serializes the response. Apollo closes the database when the server stops.
 

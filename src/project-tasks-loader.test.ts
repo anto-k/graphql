@@ -17,7 +17,7 @@ test('task-list loader groups tasks in requested project order and preserves tas
     createDemoTask(db, '4', 'Unlinked task');
     const context = createContext(db);
     const lists = await Promise.all(
-      ['p2', 'empty', 'p1', 'missing'].map(id => context.tasksByProjectId.load(id))
+      ['p2', 'empty', 'p1', 'missing'].map(projectId => context.tasksByProjectId.load({ projectId, limit: 20, offset: 0 }))
     );
     assert.deepEqual(lists.map(tasks => tasks.map(task => task.id)), [['2', '3'], [], ['1'], []]);
     assert.equal(lists[0][0].title, 'Second task');
@@ -35,18 +35,18 @@ test('task-list loader is lazy, batches different projects, and caches repeated 
     const prepare = db.prepare.bind(db);
     let reads = 0;
     db.prepare = (sql: string) => {
-      if (/^SELECT\b/i.test(sql)) reads++;
+      if (/^(SELECT|WITH)\b/i.test(sql)) reads++;
       return prepare(sql);
     };
     const context = createContext(db);
     assert.equal(reads, 0);
     const lists = await Promise.all(
-      ['p1', 'p2', 'p1', 'missing'].map(id => context.tasksByProjectId.load(id))
+      ['p1', 'p2', 'p1', 'missing'].map(projectId => context.tasksByProjectId.load({ projectId, limit: 20, offset: 0 }))
     );
     assert.equal(reads, 1);
     assert.strictEqual(lists[0], lists[2]);
-    await context.tasksByProjectId.load('p1');
-    await context.tasksByProjectId.load('missing');
+    await context.tasksByProjectId.load({ projectId: 'p1', limit: 20, offset: 0 });
+    await context.tasksByProjectId.load({ projectId: 'missing', limit: 20, offset: 0 });
     assert.equal(reads, 1);
   } finally {
     db.close();
@@ -66,7 +66,7 @@ for (const distinctProjects of [false, true]) {
       const prepare = db.prepare.bind(db);
       const reads: string[] = [];
       db.prepare = (sql: string) => {
-        if (/^SELECT\b/i.test(sql)) reads.push(sql);
+        if (/^(SELECT|WITH)\b/i.test(sql)) reads.push(sql);
         return prepare(sql);
       };
       const response = await server.executeOperation({
@@ -128,7 +128,7 @@ for (const change of ['edit', 'move', 'unlink', 'delete'] as const) {
     try {
       createProject(db, 'p2', 'Other project');
       const context = createContext(db);
-      await Promise.all(['p1', 'p2'].map(id => context.tasksByProjectId.load(id)));
+      await Promise.all(['p1', 'p2'].map(projectId => context.tasksByProjectId.load({ projectId, limit: 20, offset: 0 })));
       if (change === 'delete') {
         assert.equal(resolvers.Mutation.deleteDemoTask(null, { id: '1' }, context), true);
       } else {
@@ -138,7 +138,7 @@ for (const change of ['edit', 'move', 'unlink', 'delete'] as const) {
         assert.ok(resolvers.Mutation.updateDemoTask(null, { id: '1', input }, context));
       }
       const [oldProject, newProject] = await Promise.all(
-        ['p1', 'p2'].map(id => context.tasksByProjectId.load(id))
+        ['p1', 'p2'].map(projectId => context.tasksByProjectId.load({ projectId, limit: 20, offset: 0 }))
       );
       if (change === 'edit') {
         assert.equal(oldProject.length, 1);
@@ -155,15 +155,65 @@ for (const change of ['edit', 'move', 'unlink', 'delete'] as const) {
   });
 }
 
+test('task-list loader separates pages and batches projects sharing page settings', async () => {
+  const db = createDatabase();
+  try {
+    createProject(db, 'p2', 'Other project');
+    for (const id of ['2', '3']) createDemoTask(db, id, `Task ${id}`, null, 'p1');
+    for (const id of ['4', '5', '6']) createDemoTask(db, id, `Task ${id}`, null, 'p2');
+    const prepare = db.prepare.bind(db);
+    const reads: string[] = [];
+    db.prepare = (sql: string) => {
+      if (/^(SELECT|WITH)\b/i.test(sql)) reads.push(sql);
+      return prepare(sql);
+    };
+    const context = createContext(db);
+    const keys = [
+      { projectId: 'p2', limit: 1, offset: 1 },
+      { projectId: 'p1', limit: 1, offset: 0 },
+      { projectId: 'p1', limit: 1, offset: 1 },
+      { projectId: 'p2', limit: 1, offset: 0 },
+      { projectId: 'p1', limit: 1, offset: 0 },
+      { projectId: 'p1', limit: 2, offset: 0 },
+      { projectId: 'missing', limit: 1, offset: 0 },
+    ];
+    const lists = await Promise.all(keys.map(key => context.tasksByProjectId.load(key)));
+    assert.deepEqual(lists.map(tasks => tasks.map(task => task.id)), [['5'], ['1'], ['2'], ['4'], ['1'], ['1', '2'], []]);
+    assert.strictEqual(lists[1], lists[4]);
+    assert.equal(reads.length, 3);
+    const cached = await context.tasksByProjectId.load({ offset: 0, projectId: 'p1', limit: 1 });
+    assert.strictEqual(cached, lists[1]);
+    assert.equal(reads.length, 3);
+  } finally {
+    db.close();
+  }
+});
+
+test('task writes invalidate every cached page for a project', async () => {
+  const db = createDatabase();
+  try {
+    createDemoTask(db, '2', 'Second task', null, 'p1');
+    const context = createContext(db);
+    const keys = [0, 1].map(offset => ({ projectId: 'p1', limit: 1, offset }));
+    const before = await Promise.all(keys.map(key => context.tasksByProjectId.load(key)));
+    assert.deepEqual(before.map(tasks => tasks.map(task => task.id)), [['1'], ['2']]);
+    assert.equal(resolvers.Mutation.deleteDemoTask(null, { id: '1' }, context), true);
+    const after = await Promise.all(keys.map(key => context.tasksByProjectId.load(key)));
+    assert.deepEqual(after.map(tasks => tasks.map(task => task.id)), [['2'], []]);
+  } finally {
+    db.close();
+  }
+});
+
 test('task-list loader caches are separate for each request context', async () => {
   const db = createDatabase();
   try {
     const first = createContext(db);
-    assert.deepEqual((await first.tasksByProjectId.load('p1')).map(task => task.id), ['1']);
+    assert.deepEqual((await first.tasksByProjectId.load({ projectId: 'p1', limit: 20, offset: 0 })).map(task => task.id), ['1']);
     createDemoTask(db, '2', 'New task', null, 'p1');
     const second = createContext(db);
     assert.notStrictEqual(first.tasksByProjectId, second.tasksByProjectId);
-    assert.deepEqual((await second.tasksByProjectId.load('p1')).map(task => task.id), ['1', '2']);
+    assert.deepEqual((await second.tasksByProjectId.load({ projectId: 'p1', limit: 20, offset: 0 })).map(task => task.id), ['1', '2']);
   } finally {
     db.close();
   }

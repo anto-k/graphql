@@ -69,7 +69,9 @@ export function initializeDemoTasks(db: DatabaseSync) {
 
 export function findTasksByProjectIds(
   db: DatabaseSync,
-  projectIds: readonly string[]
+  projectIds: readonly string[],
+  limit: number,
+  offset: number
 ) {
   if (projectIds.length === 0) {
     return [];
@@ -77,10 +79,17 @@ export function findTasksByProjectIds(
 
   const placeholders = projectIds.map(() => '?').join(', ');
   const statement = db.prepare(
-    `SELECT * FROM tasks WHERE projectId IN (${placeholders}) ORDER BY id`
+    `WITH ranked_tasks AS (
+      SELECT id, title, projectId, assigneeId, status,
+        ROW_NUMBER() OVER (PARTITION BY projectId ORDER BY id) AS task_number
+      FROM tasks WHERE projectId IN (${placeholders})
+    )
+    SELECT id, title, projectId, assigneeId, status FROM ranked_tasks
+    WHERE task_number > ? AND task_number <= ?
+    ORDER BY id`
   );
 
-  return statement.all(...projectIds);
+  return statement.all(...projectIds, offset, offset + limit);
 }
 
 export function findTaskById(db: DatabaseSync, id: string) {

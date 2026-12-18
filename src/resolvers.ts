@@ -135,8 +135,15 @@ export const resolvers = {
     }
   },
   Project: {
-    tasks: (parent: { id: string }, _args: unknown, context: GraphQLContext) => {
-      return context.tasksByProjectId.load(parent.id);
+    tasks: (parent: { id: string }, args: { limit?: number | null, offset?: number | null }, context: GraphQLContext) => {
+      const limit = args.limit ?? 20;
+      const offset = args.offset ?? 0;
+      if (limit < 1 || limit > 100 || offset < 0) {
+        throw new GraphQLError('Invalid limit or offset', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
+      return context.tasksByProjectId.load({ projectId: parent.id, limit, offset });
     }
   }
 };
